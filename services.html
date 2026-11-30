@@ -33,7 +33,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
 .steps{margin:0;padding:0 18px 0 0;font-size:14px;color:var(--ink)}.steps li{margin:4px 0}
 .note{margin:0 16px 10px;font-size:12.5px;color:var(--mut);background:#fff8e6;border-radius:12px;padding:10px 12px}
 .empty{text-align:center;color:var(--mut);padding:18px}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{border:0;background:none;padding:8px 2px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px}
 .tabs button span{font-size:19px}.tabs button.on{color:var(--g);font-weight:700}
 .seg{display:flex;gap:6px;margin:0 16px 10px}.seg button{flex:1;border:0;border-radius:10px;padding:9px;background:#fff;font-weight:700;color:var(--mut)}.seg button.on{background:var(--g);color:#fff}
@@ -46,10 +46,11 @@ var KEY='khazna_services_v1';
 var SV=[['elec','⚡','كهرباء (عداد مسبق)'],['air','📱','رصيد / شحن'],['xfer','🔁','تحويل رصيد'],['data','🌐','باقات إنترنت']];
 var NAME={};SV.forEach(function(s){NAME[s[0]]=s[2]});
 var NET=[['','بدون / أخرى'],['zain','زين'],['mtn','MTN'],['sudani','سوداني']];
-var USSD0={zain:{xfer:'*200#',bal:'*142#'},mtn:{xfer:'*121*{phone}*{amount}*'},sudani:{xfer:'*303*{amount}*{phone}*',bal:'*500#'}};
-var DEF={ussd:USSD0,sales:[],topups:[],rates:{elec:1,air:3,xfer:1,data:3},low:{elec:20000,air:10000,xfer:20000,data:10000}};
+var USSD0={zain:{xfer:''},mtn:{xfer:''},sudani:{xfer:''}};var EX={zain:'*200#',mtn:'*121*{phone}*{amount}*',sudani:'*303*{amount}*{phone}*'};
+var DEF={ussd:USSD0,sales:[],topups:[],rates:{elec:0,air:0,xfer:0,data:0},low:{elec:20000,air:10000,xfer:20000,data:10000}};
 var S;try{S=JSON.parse(localStorage.getItem(KEY))||DEF}catch(e){S=DEF}
 S.ussd=S.ussd||USSD0;['sales','topups'].forEach(function(k){S[k]=S[k]||[]});S.rates=Object.assign({},DEF.rates,S.rates);S.low=Object.assign({},DEF.low,S.low);
+if(!S.v||S.v<3){S.ussd=JSON.parse(JSON.stringify(USSD0));S.rates={elec:0,air:0,xfer:0,data:0};S.ussdV={};S.runs=S.runs||[];S.v=3}S.ussdV=S.ussdV||{};
 var tab='new',range='day',cur='air',msg='',f={};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){msg='تعذر الحفظ على الجهاز'}}
 function $(x){return document.getElementById(x)}
@@ -64,7 +65,7 @@ function done(x){return x.status==='done'}
 function floatOf(k){var t=0,s=0;S.topups.forEach(function(x){if(x.svc===k)t+=x.amount});S.sales.forEach(function(x){if(x.svc===k&&x.status!=='cancel'&&x.fromFloat)s+=x.amount});return{top:t,sold:s,bal:t-s}}
 function stats(r){var a={};SV.forEach(function(s){a[s[0]]={c:0,amt:0,prof:0}});var T={c:0,amt:0,prof:0};
  S.sales.forEach(function(x){if(!done(x)||!inRange(x.ts,r))return;var o=a[x.svc];o.c++;o.amt+=x.amount;o.prof+=x.profit;T.c++;T.amt+=x.amount;T.prof+=x.profit});return{a:a,T:T}}
-function rec(){var d=stats('day').T,w=stats('week').T;return '<div class="hero"><small>عمولة اليوم</small><b>'+fmt(d.prof)+' ج</b><div class="row"><div><small>مبيعات اليوم</small><b>'+fmt(d.amt)+'</b></div><div><small>عمولة 7 أيام</small><b>'+fmt(w.prof)+'</b></div></div></div>'}
+function rec(){var d=stats('day').T,w=stats('week').T;return '<div class="hero"><small>عمولة اليوم (مقدّرة بنسبتك)</small><b>'+fmt(d.prof)+' ج</b><div class="row"><div><small>مبيعات اليوم</small><b>'+fmt(d.amt)+'</b></div><div><small>عمولة 7 أيام (مقدّرة)</small><b>'+fmt(w.prof)+'</b></div></div></div>'}
 function calc(){var a=n($('amt').value),r=n($('rate').value),c=n($('cost').value);return{a:a,r:r,c:c,p:a-c}}
 function upd(src){var a=n($('amt').value);if(src==='rate'||src==='amt'){var r=n($('rate').value);$('cost').value=a?String(Math.round(a*(1-r/100)*100)/100):''}
  else if(src==='cost'&&a){$('rate').value=String(Math.round((a-n($('cost').value))/a*10000)/100)}
@@ -82,7 +83,7 @@ function viewNew(){
  h+='<button class="btn" id="add">تسجيل الطلب (قيد التنفيذ)</button></div>';
  h+='<h3>خطوات التنفيذ اليدوي</h3><div class="card"><ol class="steps"><li>استلم المبلغ من العميل (نقدا أو تحويل لحسابك).</li><li>ادفع/اشحن بنفسك من تطبيق بنكك أو محفظتك أو تطبيق الشركة.</li><li>خذ رقم العملية أو توكن الكهرباء.</li><li>افتح الطلب في السجل، اكتب الرقم، واضغط "تم التنفيذ".</li></ol></div>';
  h+='<div class="note">التطبيق دفتر تسجيل فقط. لا يحرك أي أموال ولا يتصل بأي شركة. البيع الرسمي للكهرباء والرصيد والتحويلات يتطلب اتفاقية وكيل أو ترخيص من الجهة المعنية (انظر تبويب الإعدادات).</div>';return h}
-function ussdLink(x){var u=(S.ussd[x.net]||{}).xfer;if(!u||x.svc==='elec')return '';var nat=window.KhaznaApp?'<button class="btn sm" style="background:#0b6b4f;color:#fff;margin-inline-end:6px" data-native="'+x.id+'">تنفيذ مباشر</button>':'';var c=u.replace('{amount}',Math.round(x.amount)).replace('{phone}',(x.ref||'').replace(/\D/g,''));return nat+'<a class="btn sm" style="display:inline-block;text-decoration:none;background:#e0a526;color:#3b2a00" href="tel:'+c.replace(/#/g,'%23')+'">افتح USSD ('+esc(c)+')</a>'}
+function ussdLink(x){var u=(S.ussd[x.net]||{}).xfer;if(!u||!S.ussdV[x.net]||x.svc==='elec')return '';var nat=window.KhaznaApp?'<button class="btn sm" style="background:#0b6b4f;color:#fff;margin-inline-end:6px" data-native="'+x.id+'">تنفيذ مباشر</button>':'';var c=u.replace('{amount}',Math.round(x.amount)).replace('{phone}',(x.ref||'').replace(/\D/g,''));return nat+'<a class="btn sm" style="display:inline-block;text-decoration:none;background:#e0a526;color:#3b2a00" href="tel:'+c.replace(/#/g,'%23')+'">افتح USSD ('+esc(c)+')</a>'}
 function viewLog(){var l=S.sales.slice().sort(function(a,b){return b.ts-a.ts});
  var h='<h3>سجل الخدمات</h3><div class="card">';
  if(!l.length)h+='<div class="empty">لا توجد مبيعات بعد</div>';
@@ -92,7 +93,7 @@ function viewLog(){var l=S.sales.slice().sort(function(a,b){return b.ts-a.ts});
   h+='</div><div style="text-align:left"><b>'+fmt(x.amount)+'</b><small class="'+(x.profit>=0?'pos':'neg')+'">'+(x.status==='cancel'?'':'ربح '+fmt(x.profit))+'</small></div></div>'});
  return h+'</div>'}
 function viewRep(){var st=stats(range);var h='<div class="seg">'+[['day','اليوم'],['week','7 أيام'],['month','الشهر'],['all','الكل']].map(function(r){return '<button data-range="'+r[0]+'" class="'+(range===r[0]?'on':'')+'">'+r[1]+'</button>'}).join('')+'</div>';
- h+='<div class="hero"><small>إجمالي العمولة</small><b>'+fmt(st.T.prof)+' ج</b><div class="row"><div><small>عدد العمليات</small><b>'+st.T.c+'</b></div><div><small>إجمالي المبيعات</small><b>'+fmt(st.T.amt)+'</b></div></div></div><h3>حسب الخدمة</h3><div class="card">';
+ h+='<div class="hero"><small>إجمالي العمولة (مقدّرة)</small><b>'+fmt(st.T.prof)+' ج</b><div class="row"><div><small>عدد العمليات</small><b>'+st.T.c+'</b></div><div><small>إجمالي المبيعات</small><b>'+fmt(st.T.amt)+'</b></div></div></div><h3>حسب الخدمة</h3><div class="card">';
  var mx=Math.max.apply(null,SV.map(function(s){return st.a[s[0]].prof}).concat([1]));
  SV.forEach(function(s){var o=st.a[s[0]];h+='<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><b>'+s[1]+' '+s[2]+'</b><b class="pos">'+fmt(o.prof)+'</b></div><small style="color:var(--mut)">'+o.c+' عملية · مبيعات '+fmt(o.amt)+'</small><div class="bar"><i style="width:'+Math.max(0,o.prof/mx*100)+'%"></i></div></div>'});
  h+='</div><div class="card"><button class="btn alt" id="csv" style="margin:0">تصدير السجل CSV</button></div>';return h}
@@ -101,12 +102,12 @@ function viewFloat(){var h='<h3>أرصدة الخدمات (Float)</h3>';
  h+='<h3>تغذية رصيد</h3><div class="card"><label>الخدمة</label><select id="tsvc">'+SV.map(function(s){return '<option value="'+s[0]+'">'+s[2]+'</option>'}).join('')+'</select><label>المبلغ (ج). السالب لسحب رصيد</label><input id="tamt" inputmode="decimal"><label>ملاحظة</label><input id="tnote" placeholder="مثلا: شحنت من تطبيق بنكك"><button class="btn" id="topup">تسجيل التغذية</button></div>';
  var l=S.topups.slice().sort(function(a,b){return b.ts-a.ts}).slice(0,15);if(l.length){h+='<h3>آخر التغذيات</h3><div class="card">'+l.map(function(x){return '<div class="item"><div>'+esc(NAME[x.svc])+'<small>'+fdate(x.ts)+(x.note?' · '+esc(x.note):'')+'</small></div><b class="'+(x.amount>=0?'pos':'neg')+'">'+fmt(x.amount)+'</b></div>'}).join('')+'</div>'}
  return h}
-function viewSet(){var h='<h3>نسب العمولة الافتراضية وحد التنبيه</h3><div class="card">';
+function viewSet(){var h='<h3>نسب العمولة وحد التنبيه</h3><div class="card"><div style="font-size:12px;color:#b45309">النسب صفر حتى تدخل النسبة الحقيقية من اتفاقك مع المزود. الأرباح المعروضة تقدير بهذه النسبة، وليست أرباحا مؤكدة.</div>';
  SV.forEach(function(s){h+='<label>'+s[1]+' '+s[2]+'</label><div class="two"><input data-rate="'+s[0]+'" inputmode="decimal" value="'+S.rates[s[0]]+'" placeholder="% عمولة"><input data-low="'+s[0]+'" inputmode="decimal" value="'+S.low[s[0]]+'" placeholder="حد التنبيه"></div>'});
- h+='<h3 style="margin:14px 0 0">أكواد USSD (قابلة للتعديل)</h3><div style="font-size:12px;color:var(--mut)">الكود يفتح الهاتف وأنت تكتب الرقم السري وتضغط اتصال. التطبيق لا يحفظ الرقم السري. تحقق من الكود مع شبكتك، لأنه قد يتغير.</div>'+NET.slice(1).map(function(n){return '<label>تحويل رصيد '+n[1]+'</label><input data-ussd="'+n[0]+'" value="'+esc((S.ussd[n[0]]||{}).xfer||'')+'" style="direction:ltr;text-align:left">'}).join('')+'<button class="btn" id="setsave">حفظ</button></div><div class="card"><b>الإصدار '+esc(window.KHZ_VER||'')+'</b><button class="btn alt" id="chk">البحث عن تحديث</button></div><h3>نسخة احتياطية</h3><div class="card"><button class="btn alt" id="bk" style="margin-top:0">تنزيل نسخة احتياطية</button><label>استيراد نسخة</label><input type="file" id="imp" accept=".json"></div>';
+ h+='<h3 style="margin:14px 0 0">أكواد USSD (قابلة للتعديل)</h3><div style="font-size:12px;color:var(--mut)">الكود يفتح الهاتف وأنت تكتب الرقم السري وتضغط اتصال. التطبيق لا يحفظ الرقم السري. الأكواد فارغة افتراضيا لأنها لم تُتحقق. اكتب الكود من شبكتك وجربه بنفسك أولا بمبلغ صغير على رقمك. زر التنفيذ لا يظهر إلا بعد تأكيدك أنك تحققت منه.</div>'+NET.slice(1).map(function(n){return '<label>تحويل رصيد '+n[1]+'</label><input data-ussd="'+n[0]+'" value="'+esc((S.ussd[n[0]]||{}).xfer||'')+'" placeholder="مثال غير مؤكد: '+esc(EX[n[0]])+'" style="direction:ltr;text-align:left"><label style="font-weight:400"><input type="checkbox" data-ussdv="'+n[0]+'"'+(S.ussdV[n[0]]?' checked':'')+' style="width:auto"> تحققت من هذا الكود بنفسي (تجربة بمبلغ صغير على رقمي)</label>'}).join('')+'<button class="btn" id="setsave">حفظ</button></div><div class="card"><b>الإصدار '+esc(window.KHZ_VER||'')+'</b><button class="btn alt" id="chk">البحث عن تحديث</button></div><h3>نسخة احتياطية</h3><div class="card"><button class="btn alt" id="bk" style="margin-top:0">تنزيل نسخة احتياطية</button><label>استيراد نسخة</label><input type="file" id="imp" accept=".json"></div>';
  h+='<h3>ما يتطلب اتفاقية أو ترخيص</h3><div class="card" style="font-size:13.5px"><b>يتطلب اتفاقية رسمية:</b><ul class="steps"><li>موزع زين المعتمد (سجل تجاري وشهادة ضريبية وهوية وكشف حساب بنكي). التقديم عبر إعلانات زين.</li><li>وكيل محفظة أو بنك مرخص من بنك السودان (مثل وكيل بنك الخرطوم، موبايل موني، وغيرها).</li><li>وكيل بيع الكهرباء مع الشركة السودانية لتوزيع الكهرباء أو قناة مرخصة.</li></ul><b>لا يتطلب:</b><ul class="steps"><li>تسجيل مبيعاتك في هذا الدفتر.</li></ul><small style="color:var(--mut)">لا توجد واجهة برمجة عامة لهذه الشركات. لذلك التنفيذ يدوي. المصادر: cbos.gov.sd قائمة الشركات المرخصة، مناقصات زين للموزعين.</small></div>';
  return h}
-var PV0=[{id:'p1',svc:'elec',name:'بنكك (التطبيق)',link:'',ussd:''},{id:'p2',svc:'elec',name:'قناة ثانية (أضفها)',link:'',ussd:''},{id:'p3',svc:'air',name:'USSD الشبكة',link:'',ussd:''},{id:'p4',svc:'air',name:'تطبيق الشبكة',link:'',ussd:''}];
+var PV0=[{id:'p1',svc:'elec',name:'مثال: بنكك (عدّل)',link:'',ussd:''},{id:'p2',svc:'elec',name:'مثال: قناة ثانية (عدّل)',link:'',ussd:''},{id:'p3',svc:'air',name:'مثال: USSD الشبكة (عدّل)',link:'',ussd:''},{id:'p4',svc:'air',name:'مثال: تطبيق الشبكة (عدّل)',link:'',ussd:''}];
 S.prov=S.prov||PV0;S.runs=S.runs||[];
 var B={svc:'elec',amt:'',pay:'',paid:false,run:null};
 function pmed(a){a=a.slice().sort(function(x,y){return x-y});var m=Math.floor(a.length/2);return a.length?(a.length%2?a[m]:(a[m-1]+a[m])/2):null}
@@ -118,12 +119,12 @@ function viewBrk(){var h='<div class="card"><b>⚡ وسيط الخدمات</b><d
  var ok=payOk();h+='<div style="margin:6px 0;font-weight:700;color:'+(ok?'var(--g)':'#b45309')+'">'+(ok?'✓ المبلغ موجود في الإشعار':'لم يظهر المبلغ في الإشعار')+'</div><label><input type="checkbox" id="bpaid"'+(B.paid?' checked':'')+' style="width:auto"> تأكدت من تطبيق البنك أن المبلغ دخل حسابي فعلا</label></div>';
  var R=rank(B.svc),can=ok&&B.paid;
  h+='<div class="card"><b>2) ترتيب القنوات (الأسرع أولا)</b>';
- R.forEach(function(x,i){var s=x.s;h+='<div style="border-top:1px solid var(--line);padding:8px 0"><b>'+(i===0&&s.med!=null?'🥇 ':'')+esc(x.p.name)+'</b><div style="font-size:12.5px;color:var(--mut)">'+(s.med==null?'لا قياسات بعد':'الوسيط '+Math.round(s.med)+' ث، نجاح '+Math.round(s.rate*100)+'% من '+s.n)+'</div>'+(can&&!B.run?'<button class="btn" data-bgo="'+x.p.id+'">ابدأ التنفيذ هنا</button>':'')+'</div>'});
+ R.forEach(function(x,i){var s=x.s;h+='<div style="border-top:1px solid var(--line);padding:8px 0"><b>'+(i===0&&s.n>=5?'🥇 ':'')+esc(x.p.name)+'</b><div style="font-size:12.5px;color:var(--mut)">'+(s.med==null?'لا قياسات بعد':'الوسيط '+Math.round(s.med)+' ث، نجاح '+s.ok+' من '+s.n+(s.n<5?' (قياسات قليلة، الترتيب غير موثوق بعد)':''))+'</div>'+(can&&!B.run?'<button class="btn" data-bgo="'+x.p.id+'">ابدأ التنفيذ هنا</button>':'')+'</div>'});
  if(!R.length)h+='<div style="font-size:13px">لا قنوات لهذه الخدمة. أضف من الأسفل.</div>';
  if(!can)h+='<div style="font-size:12.5px;color:#b45309">التنفيذ مقفول حتى يظهر المبلغ في الإشعار وتؤكد وصوله.</div>';
  h+='</div>';
- if(B.run){var p=S.prov.filter(function(x){return x.id===B.run.p})[0]||{};h+='<div class="card"><b>جار التنفيذ عبر '+esc(p.name)+'</b><div id="btimer" style="font-size:28px;font-weight:800;margin:6px 0">0 ث</div>'+(p.ussd?'<a class="btn" href="tel:'+encodeURIComponent(p.ussd)+'" style="display:block;text-align:center">اتصال بالكود</a>':'')+(p.link?'<a class="btn alt" target="_blank" rel="noopener" href="'+esc(p.link)+'" style="display:block;text-align:center">فتح التطبيق/الرابط</a>':'')+'<button class="btn" data-bend="1">تم التنفيذ ✓</button><button class="btn alt" data-bend="0">فشل ✗</button></div>'}
- h+='<div class="card"><b>القنوات</b>'+S.prov.map(function(p){return '<div style="border-top:1px solid var(--line);padding:6px 0;font-size:13px"><b>'+esc(p.name)+'</b> · '+esc(NAME[p.svc])+'<input data-pn="'+p.id+'" value="'+esc(p.name)+'"><input data-pl="'+p.id+'" placeholder="رابط أو deeplink للتطبيق" value="'+esc(p.link)+'" style="direction:ltr;text-align:left"><input data-pu="'+p.id+'" placeholder="كود USSD (أرقام و * و # فقط)" value="'+esc(p.ussd)+'" style="direction:ltr;text-align:left"><button class="btn alt" data-bdel="'+p.id+'">حذف</button></div>'}).join('')+'<button class="btn alt" id="badd">+ قناة لهذه الخدمة</button></div>';
+ if(B.run){var p=S.prov.filter(function(x){return x.id===B.run.p})[0]||{};h+='<div class="card"><b>جار التنفيذ عبر '+esc(p.name)+'</b><div id="btimer" style="font-size:28px;font-weight:800;margin:6px 0">0 ث</div>'+(p.ussd&&p.v?'<a class="btn" href="tel:'+encodeURIComponent(p.ussd)+'" style="display:block;text-align:center">اتصال بالكود</a>':'')+(p.link?'<a class="btn alt" target="_blank" rel="noopener" href="'+esc(p.link)+'" style="display:block;text-align:center">فتح التطبيق/الرابط</a>':'')+'<button class="btn" data-bend="1">تم التنفيذ ✓</button><button class="btn alt" data-bend="0">فشل ✗</button></div>'}
+ h+='<div class="card"><b>القنوات</b>'+S.prov.map(function(p){return '<div style="border-top:1px solid var(--line);padding:6px 0;font-size:13px"><b>'+esc(p.name)+'</b> · '+esc(NAME[p.svc])+'<input data-pn="'+p.id+'" value="'+esc(p.name)+'"><input data-pl="'+p.id+'" placeholder="رابط أو deeplink للتطبيق" value="'+esc(p.link)+'" style="direction:ltr;text-align:left"><input data-pu="'+p.id+'" placeholder="كود USSD (أرقام و * و # فقط)" value="'+esc(p.ussd)+'" style="direction:ltr;text-align:left"><label style="font-weight:400"><input type="checkbox" data-pv="'+p.id+'"'+(p.v?' checked':'')+' style="width:auto"> تحققت من الكود بنفسي</label><button class="btn alt" data-bdel="'+p.id+'">حذف</button></div>'}).join('')+'<button class="btn alt" id="badd">+ قناة لهذه الخدمة</button></div>';
  h+='<div class="card" style="font-size:12.5px;color:var(--mut)"><b>حدود صريحة:</b> لا توجد واجهة عامة لبنكك أو لأي تطبيق سوداني، فالربط التلقائي بحساب المستخدم غير ممكن الآن. تأكيد الدفع يعتمد على إشعار تلصقه وتأكيدك. السرعة المعروضة من قياساتك أنت. استلام أموال الناس وإعادة توجيهها لحساب مشترك يحتاج ترخيصا من بنك السودان، لذلك يصل المبلغ لحساب متجرك أنت فقط.</div>';
  return h}
 setInterval(function(){var t=$('btimer');if(t&&B.run)t.textContent=Math.round((Date.now()-B.run.t0)/1000)+' ث'},500);
@@ -132,7 +133,7 @@ document.addEventListener('input',function(e){var t=e.target,d=t.dataset||{};
  else if(t.id==='bpay'){B.pay=t.value}
  else if(d.pn||d.pl||d.pu){var p=S.prov.filter(function(x){return x.id===(d.pn||d.pl||d.pu)})[0];if(!p)return;if(d.pn)p.name=t.value;if(d.pl)p.link=/^https?:\/\//.test(t.value)?t.value:'';if(d.pu)p.ussd=/^\*[0-9*]*#?$/.test(t.value)&&t.value.slice(-1)==='#'?t.value:'';save()}});
 document.addEventListener('change',function(e){var t=e.target;
- if(t.id==='bsvc'){B.svc=t.value;render()}else if(t.id==='bpaid'){B.paid=t.checked;render()}else if(t.id==='bpay'||t.id==='bamt'){render()}});
+ if(t.id==='bsvc'){B.svc=t.value;render()}else if(t.id==='bpaid'){B.paid=t.checked;render()}else if(t.dataset.pv){var q=S.prov.filter(function(x){return x.id===t.dataset.pv})[0];if(q){q.v=t.checked&&!!q.ussd;save();render()}}else if(t.id==='bpay'||t.id==='bamt'){render()}});
 document.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;var d=t.dataset;
  if(d.bgo){B.run={p:d.bgo,t0:Date.now()};render()}
  else if(d.bend!=null){var sec=(Date.now()-B.run.t0)/1000;S.runs.push({id:id(),ts:Date.now(),svc:B.svc,prov:B.run.p,sec:sec,ok:d.bend==='1'});save();if(d.bend==='1'){S.sales.push({id:id(),ts:Date.now(),svc:B.svc,cust:'',ref:'وسيط',amount:n(B.amt),cost:0,rate:S.rates[B.svc]||0,profit:n(B.amt)*(S.rates[B.svc]||0)/100,net:'',fromFloat:false,status:'done',conf:'وسيط '+Math.round(sec)+'ث'});save()}B.run=null;B.pay='';B.paid=false;B.amt='';msg=d.bend==='1'?'سُجل التنفيذ والبيع':'سُجل الفشل';render()}
@@ -150,7 +151,7 @@ document.addEventListener('click',function(e){var t=e.target.closest('button');i
  if(t.id==='add'){var x=calc();if(x.a<=0){alert('اكتب المبلغ');return}
   S.sales.push({id:id(),ts:Date.now(),svc:cur,cust:$('cust').value.trim(),ref:$('ref').value.trim(),amount:x.a,cost:x.c,rate:x.r,profit:x.p,net:($('net')||{}).value||'',fromFloat:$('src').value==='float',status:'pending'});save();f={};msg='تم تسجيل الطلب. نفذه من تطبيقك ثم أكده في السجل.';render();return}
  
- if(d.native){var x=S.sales.filter(function(y){return y.id===d.native})[0];if(!x)return;var u=(S.ussd[x.net]||{}).xfer||'';var c=u.replace('{amount}',Math.round(x.amount)).replace('{phone}',(x.ref||'').replace(/\D/g,''));var disp=c;
+ if(d.native){var x=S.sales.filter(function(y){return y.id===d.native})[0];if(!x||!S.ussdV[x.net]){alert('الكود غير مؤكد');return}var u=(S.ussd[x.net]||{}).xfer||'';var c=u.replace('{amount}',Math.round(x.amount)).replace('{phone}',(x.ref||'').replace(/\D/g,''));var disp=c;
   if(c.slice(-1)!=='#'){var pin=prompt('اكتب الرقم السري للخط (لا يتم حفظه)');if(!pin)return;c=c+pin+'#';disp=u.replace('{amount}',Math.round(x.amount)).replace('{phone}',x.ref||'')+'****#'}
   var rid=id();window.khzUssdResult=function(r,ok,text){if(r!==rid)return;alert((ok?'رد الشبكة:\n':'تعذر التنفيذ:\n')+text);if(ok){S.sales.forEach(function(y){if(y.id===x.id)y.ussd=String(text).slice(0,200)});save();render()}};
   window.KhaznaApp.ussd(c,disp,rid);return}
@@ -158,7 +159,7 @@ document.addEventListener('click',function(e){var t=e.target.closest('button');i
  if(d.cancel){if(!confirm('إلغاء هذا الطلب؟'))return;S.sales.forEach(function(x){if(x.id===d.cancel)x.status='cancel'});save();render();return}
  if(t.id==='topup'){var a=n($('tamt').value);if(!a){alert('اكتب المبلغ');return}S.topups.push({id:id(),ts:Date.now(),svc:$('tsvc').value,amount:a,note:$('tnote').value.trim()});save();render();return}
  if(t.id==='chk'){window.khzCheckUpdate();alert('جاري الفحص. إن وُجد تحديث يظهر إشعار في أعلى الشاشة.');return}
- if(t.id==='setsave'){document.querySelectorAll('[data-ussd]').forEach(function(i){S.ussd[i.dataset.ussd]=Object.assign({},S.ussd[i.dataset.ussd],{xfer:i.value.trim()})});document.querySelectorAll('[data-rate]').forEach(function(i){S.rates[i.dataset.rate]=n(i.value)});document.querySelectorAll('[data-low]').forEach(function(i){S.low[i.dataset.low]=n(i.value)});save();alert('تم الحفظ');return}
+ if(t.id==='setsave'){document.querySelectorAll('[data-ussd]').forEach(function(i){S.ussd[i.dataset.ussd]=Object.assign({},S.ussd[i.dataset.ussd],{xfer:i.value.trim()})});document.querySelectorAll('[data-ussdv]').forEach(function(i){S.ussdV[i.dataset.ussdv]=i.checked&&!!(S.ussd[i.dataset.ussdv]||{}).xfer});document.querySelectorAll('[data-rate]').forEach(function(i){S.rates[i.dataset.rate]=n(i.value)});document.querySelectorAll('[data-low]').forEach(function(i){S.low[i.dataset.low]=n(i.value)});save();alert('تم الحفظ');return}
  if(t.id==='bk'){dl('khazna-services-'+dkey(Date.now())+'.json',JSON.stringify(S),'application/json');return}
  if(t.id==='csv'){var rows=[['التاريخ','الخدمة','العميل','الرقم','المبلغ','التكلفة','النسبة','الربح','الحالة','رقم العملية']];S.sales.forEach(function(x){rows.push([fdate(x.ts),NAME[x.svc],x.cust,x.ref,x.amount,x.cost,x.rate,x.profit,x.status,x.conf||''])});
   dl('khazna-services.csv','\ufeff'+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"'}).join(',')}).join('\n'),'text/csv');return}});
@@ -168,7 +169,7 @@ render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
-<script>(function(){var V='2026.11.30.4',U=['update.json'];window.KHZ_VER=V;
+<script>(function(){var V='2026.11.30.5',U=['update.json'];window.KHZ_VER=V;
 function cmp(a,b){a=String(a).split('.');b=String(b).split('.');for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x>y?1:-1}return 0}
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
 function apply(){try{if(window.caches)caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}).then(go);else go()}catch(e){go()}
