@@ -11,6 +11,14 @@
   "orientation": "portrait",
   "background_color": "#0b6b4f",
   "theme_color": "#0b6b4f",
+  "shortcuts": [
+    {
+      "name": "الخدمات والعمولات",
+      "short_name": "الخدمات",
+      "url": "./services.html",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "icons": [
     {
       "src": "icon-192.png",
