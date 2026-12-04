@@ -48,7 +48,7 @@ var NAME={};SV.forEach(function(s){NAME[s[0]]=s[2]});
 var NET=[['','بدون / أخرى'],['zain','زين'],['mtn','MTN'],['sudani','سوداني']];var NN={};NET.forEach(function(x){NN[x[0]]=x[1]});
 var USSD0={zain:{xfer:''},mtn:{xfer:''},sudani:{xfer:''}};
 var DEF={ussd:USSD0,sales:[],topups:[],rates:{elec:0,air:0,xfer:0,data:0},low:{elec:20000,air:10000,xfer:20000,data:10000}};
-var S;try{S=JSON.parse(localStorage.getItem(KEY))||DEF}catch(e){S=DEF}
+var S;try{S=JSON.parse(localStorage.getItem(KEY))||JSON.parse(JSON.stringify(DEF))}catch(e){S=JSON.parse(JSON.stringify(DEF))}
 S.ussd=S.ussd||USSD0;['sales','topups'].forEach(function(k){S[k]=S[k]||[]});S.rates=Object.assign({},DEF.rates,S.rates);S.low=Object.assign({},DEF.low,S.low);
 if(!S.v||S.v<3){S.ussd=JSON.parse(JSON.stringify(USSD0));S.rates={elec:0,air:0,xfer:0,data:0};S.ussdV={};S.runs=S.runs||[];S.v=3}S.ussdV=S.ussdV||{};san();
 var tab='new',range='day',cur='air',msg='',f={},lsearch='',lfilter='',lfSvc='',lfNet='',LOGQ=[],undo=null,cfrom='',cto='';
@@ -212,6 +212,7 @@ document.addEventListener('click',function(e){var t=e.target.closest('button');i
  if(d.range){range=d.range;render();return}
  if(d.amt){$('amt').value=d.amt;upd('amt');return}
  if(t.id==='add'){var x=calc();if(x.a<=0){alert('اكتب المبلغ');return}
+   if(x.r>100||x.r<-100||x.c<0){alert('النسبة أو التكلفة غير منطقية (النسبة بين -100 و100، والتكلفة لا تكون سالبة). راجع الأرقام.');return}
   if(cur!=='elec'&&!f.editId){var rf0=($('ref').value||'').trim();if(rf0&&!/^[0-9]{9,10}$/.test(rf0)&&!confirm('الرقم "'+rf0+'" ليس 9 أو 10 أرقام، وقد يكون رقما ناقصا أو زائدا. متابعة التسجيل؟'))return}
   if(!f.editId){var rf=$('ref').value.trim();var dup=S.sales.filter(function(y){return y.status!=='cancel'&&y.svc===cur&&y.ref===rf&&y.amount===x.a&&Date.now()-y.ts<6e5})[0];if(rf&&dup&&!confirm('عملية مطابقة لنفس الرقم والمبلغ سُجلت قبل '+ago(dup.ts)+' ('+(dup.status==='pending'?'قيد التنفيذ':'منجزة')+'). تسجيل عملية ثانية؟'))return}
   if(($('src')||{}).value==='float'){var bal=floatOf(cur).bal;if(f.editId){var oldS=S.sales.filter(function(y){return y.id===f.editId})[0];if(oldS&&oldS.fromFloat&&oldS.svc===cur)bal+=oldS.amount}if(x.a>bal&&!confirm('رصيد الخدمة المتاح ('+fmt(bal)+' ج) أقل من المبلغ ('+fmt(x.a)+' ج). متابعة التسجيل؟'))return}
@@ -225,10 +226,10 @@ document.addEventListener('click',function(e){var t=e.target.closest('button');i
   window.KhaznaApp.ussd(c,disp,rid);return}
  if(d.done){var c=document.querySelector('[data-conf="'+d.done+'"]').value.trim();if(!c&&!confirm('لم تكتب رقم العملية أو التوكن. العميل قد يطلبه لاحقا لإثبات التنفيذ. تسجيل "تم التنفيذ" بدون رقم؟'))return;S.sales.forEach(function(x){if(x.id===d.done){x.status='done';x.conf=c;x.doneTs=Date.now()}});save();render();return}
  if(d.cancel){if(!confirm('إلغاء هذا الطلب؟'))return;S.sales.forEach(function(x){if(x.id===d.cancel)x.status='cancel'});save();render();return}
- if(t.id==='topup'){var a=n($('tamt').value);if(!a){alert('اكتب المبلغ');return}S.topups.push({id:id(),ts:Date.now(),svc:$('tsvc').value,amount:a,note:$('tnote').value.trim()});save();render();return}
+ if(t.id==='topup'){var a=n($('tamt').value);if(!a){alert('اكتب المبلغ');return}if(a<0&&floatOf($('tsvc').value).bal+a<0&&!confirm('السحب ('+fmt(-a)+' ج) أكبر من رصيد الخدمة المتاح ('+fmt(floatOf($('tsvc').value).bal)+' ج) وسيصبح الرصيد سالبا. متابعة؟'))return;S.topups.push({id:id(),ts:Date.now(),svc:$('tsvc').value,amount:a,note:$('tnote').value.trim()});save();render();return}
  if(t.id==='chk'){window.khzCheckUpdate();setTimeout(function(){if(!document.getElementById('khz-upd'))alert('لا يوجد تحديث حاليا. أنت على آخر إصدار.')},3000);return}
  if(t.id==='setsave'){var badU=[];document.querySelectorAll('[data-ussd]').forEach(function(i){var v=i.value.trim();if(v&&!/^\*[0-9*#{}a-zA-Z_]+$/.test(v))badU.push(NN[i.dataset.ussd]||i.dataset.ussd)});if(badU.length){alert('كود USSD غير صالح لـ '+badU.join('، ')+'. اكتبه بالصيغة *123*{amount}*{phone}# — أرقام و * فقط، وليس نصا.');return}
- document.querySelectorAll('[data-ussd]').forEach(function(i){S.ussd[i.dataset.ussd]=Object.assign({},S.ussd[i.dataset.ussd],{xfer:i.value.trim()})});document.querySelectorAll('[data-ussdv]').forEach(function(i){S.ussdV[i.dataset.ussdv]=i.checked&&!!(S.ussd[i.dataset.ussdv]||{}).xfer});document.querySelectorAll('[data-rate]').forEach(function(i){S.rates[i.dataset.rate]=n(i.value)});document.querySelectorAll('[data-low]').forEach(function(i){S.low[i.dataset.low]=n(i.value)});save();alert('تم الحفظ');return}
+ document.querySelectorAll('[data-ussd]').forEach(function(i){S.ussd[i.dataset.ussd]=Object.assign({},S.ussd[i.dataset.ussd],{xfer:i.value.trim()})});document.querySelectorAll('[data-ussdv]').forEach(function(i){S.ussdV[i.dataset.ussdv]=i.checked&&!!(S.ussd[i.dataset.ussdv]||{}).xfer});var badR=[];document.querySelectorAll('[data-rate]').forEach(function(i){var rv=n(i.value);if(rv<0||rv>100)badR.push(sname(i.dataset.rate));else S.rates[i.dataset.rate]=rv});document.querySelectorAll('[data-low]').forEach(function(i){S.low[i.dataset.low]=Math.max(0,n(i.value))});save();if(badR.length){alert('تم حفظ الباقي. نسبة العمولة يجب أن تكون بين 0 و100، لم تُحفظ: '+badR.join('، '));render();return}alert('تم الحفظ');return}
  if(t.id==='bk'){S.lastBk=Date.now();S.bkSig=sig();save();var o=Object.assign({},S,{_meta:{app:'khazna-services',ver:window.KHZ_VER||'',exportedAt:new Date().toISOString()}});dl('khazna-services-'+fname(Date.now())+'.json',JSON.stringify(o),'application/json');render();return}
  if(t.id==='wipe'){if(!confirm('مسح كل بيانات الخدمات نهائيا؟ (المبيعات والتغذيات والقياسات والإعدادات)'))return;if(!confirm('تأكيد أخير: لا يمكن التراجع. سيتم تنزيل نسخة احتياطية تلقائيا قبل المسح.'))return;var obw=Object.assign({},S,{_meta:{app:'khazna-services',ver:window.KHZ_VER||'',exportedAt:new Date().toISOString()}});dl('khazna-before-wipe-'+fname(Date.now())+'.json',JSON.stringify(obw),'application/json');S=JSON.parse(JSON.stringify(DEF));S.v=3;S.ussdV={};S.runs=[];S.prov=JSON.parse(JSON.stringify(PV0));save();render();return}
  if(d.rdel){var ri=-1;S.runs.forEach(function(y,i){if(y.id===d.rdel)ri=i});if(ri<0)return;if(!confirm('حذف هذا القياس؟ يمكنك التراجع بعده.'))return;undo={kind:'run',item:S.runs[ri],idx:ri,t:Date.now()};S.runs.splice(ri,1);save();render();return}
@@ -238,7 +239,7 @@ document.addEventListener('click',function(e){var t=e.target.closest('button');i
  if(t.id==='csv'){var rows=[['التاريخ','الخدمة','الشبكة','العميل','الرقم','المبلغ','التكلفة','النسبة','الربح','الحالة','رقم العملية','وقت الإنجاز']];S.sales.forEach(function(x){if(!inRange(x.ts,range))return;rows.push([fdate(x.ts),sname(x.svc),x.net?(NN[x.net]||x.net):'',x.cust,x.ref,x.amount,x.cost,x.rate,x.profit,({pending:'قيد التنفيذ',done:'تم',cancel:'ملغي'}[x.status]||x.status),x.conf||'',x.doneTs?fdate(x.doneTs):''])});
   dl('khazna-services-'+fname(Date.now())+'.csv','\ufeff'+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"'}).join(',')}).join('\n'),'text/csv');return}});
 document.addEventListener('input',function(e){var i=e.target.id;if(i==='lsearch'){lsearch=e.target.value;lf();return}if(i==='amt'||i==='rate'||i==='cost')upd(i)});
-document.addEventListener('change',function(e){if(e.target.dataset&&e.target.dataset.lowedit){S.low[e.target.dataset.lowedit]=n(e.target.value);save();render();return}
+document.addEventListener('change',function(e){if(e.target.dataset&&e.target.dataset.lowedit){S.low[e.target.dataset.lowedit]=Math.max(0,n(e.target.value));save();render();return}
  if(e.target.id==='cfrom'||e.target.id==='cto'){cfrom=($('cfrom')||{}).value||'';cto=($('cto')||{}).value||'';render();return}
  if(e.target.id==='lsvc'){lfSvc=e.target.value;lf();return}
  if(e.target.id==='lnet'){lfNet=e.target.value;lf();return}
@@ -249,7 +250,7 @@ render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
-<script>(function(){var V='2026.12.04.2',U=['update.json'];window.KHZ_VER=V;
+<script>(function(){var V='2026.12.04.3',U=['update.json'];window.KHZ_VER=V;
 function cmp(a,b){a=String(a).split('.');b=String(b).split('.');for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x>y?1:-1}return 0}
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
 function apply(){try{if(window.caches)caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}).then(go);else go()}catch(e){go()}
